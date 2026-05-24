@@ -1,18 +1,37 @@
 import random
 import time
 import threading
-import predict
-import trainer
+import Prediccion as predict
+import Entrenador as trainer
  
 MODEL_PATH = "modelo_car.keras"
 META_PATH = "modelo_car_meta.npz"
  
 
 def hilo_prediccion():
+    print("\nPrediccion de tipo de carroceria desde sensores")
+    print("=" * 50)
+
     while True:
         precio, kilometraje, cilindrada, anio = medicion_sensores()
         resultado = predict.predecir([precio, kilometraje, cilindrada, anio])
-        # ... imprimir resultados
+
+        print("\nMediciones de sensores:")
+        print(f"  Precio:      ${precio:,.0f} USD")
+        print(f"  Kilometraje: {kilometraje:.0f} miles")
+        print(f"  Cilindrada:  {cilindrada:.1f} L")
+        print(f"  Año:         {anio}")
+
+        print("\nResultado de prediccion:")
+        print(f"  Tipo de carroceria: {resultado['etiqueta'].upper()}")
+        print(f"  Confianza:          {resultado['confianza']:.2%}")
+
+        print("\n  Probabilidades por categoria:")
+        for categoria, prob in sorted(resultado["probabilidades"].items(), key=lambda x: -x[1]):
+            barra = "█" * int(prob * 20)
+            print(f"    {categoria:<12} {prob:.2%}  {barra}")
+
+        print("-" * 50)
         time.sleep(2)
 
 
@@ -63,16 +82,17 @@ def interfaz_prediccion_desde_sensores():
  
 def main():
     cargado = predict.cargar_modelo_y_meta(model_path=MODEL_PATH, meta_path=META_PATH)
-    t = threading.Thread(target=hilo_prediccion, daemon=True)
-    t.start()
-    t.join() 
+
     if cargado is None:
         print("No existe modelo entrenado. Entrenando nuevo modelo...")
         trainer.entrenar_y_guardar(model_path=MODEL_PATH, meta_path=META_PATH)
     else:
         print("Modelo y metadatos cargados exitosamente.")
+
+    t = threading.Thread(target=hilo_prediccion, daemon=True)
+    t.start()
+    t.join()
  
-    interfaz_prediccion_desde_sensores()
  
  
 if __name__ == "__main__":
